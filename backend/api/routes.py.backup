@@ -1,0 +1,27 @@
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+from core.humanizer import humanizer_engine
+
+router = APIRouter()
+
+class HumanizeRequest(BaseModel):
+    text: str
+
+class HumanizeResponse(BaseModel):
+    original_text: str
+    humanized_text: str
+    diff_stats: dict # For showing what changed
+
+@router.post("/humanize", response_model=HumanizeResponse)
+async def humanize_text(request: HumanizeRequest):
+    if not request.text:
+        raise HTTPException(status_code=400, detail="Text cannot be empty")
+    
+    # Call the core engine
+    result = humanizer_engine.humanize(request.text)
+    
+    return HumanizeResponse(
+        original_text=request.text,
+        humanized_text=result,
+        diff_stats={"changes": "simulated"} # Placeholder
+    )

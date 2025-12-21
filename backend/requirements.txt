@@ -1,0 +1,17 @@
+fastapi==0.109.0
+uvicorn[standard]
+python-multipart
+# torch # Not needed for API mode
+# transformers # Not needed for API mode
+# accelerate # Not needed for API mode
+huggingface_hub
+datasets
+pandas
+python-dotenv
+requests
+redis
+
+# Local Model Support (only needed if using trained model)
+transformers
+torch
+sentencepiece
