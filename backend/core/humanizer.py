@@ -170,12 +170,26 @@ class AIHumanizer:
                         import random
                         strategy = random.choice([1, 2, 3])
                     
-                    # PURE RULE-BASED HUMANIZATION - NO AI API CALLS
-                    # DeepSeek doesn't follow editing instructions, so we bypass it entirely
-                    # This is the ONLY way to avoid AI detection
+                    # CHAINED VARIANT PROCESSING FOR MAXIMUM HUMANIZATION
+                    # V1 = Light processing of original
+                    # V2 = Medium processing of V1's output (V1 + V2)
+                    # V3 = Heavy processing of V2's output (V1 + V2 + V3)
                     
-                    print(f"[RULE-BASED] Using strategy {strategy} for tone '{tone}' - NO AI CALL")
-                    result = self._rule_based_academic_humanize(chunk, strategy)
+                    print(f"[RULE-BASED CHAINED] Strategy {strategy} for tone '{tone}'")
+                    
+                    if strategy == 1:
+                        # V1: Light processing of original
+                        result = self._rule_based_academic_humanize(chunk, 1)
+                    elif strategy == 2:
+                        # V2: Process original with V1, then process again with V2
+                        v1_result = self._rule_based_academic_humanize(chunk, 1)
+                        result = self._rule_based_academic_humanize(v1_result, 2)
+                    else:
+                        # V3: Chain all three - V1 → V2 → V3 (most humanized)
+                        v1_result = self._rule_based_academic_humanize(chunk, 1)
+                        v2_result = self._rule_based_academic_humanize(v1_result, 2)
+                        result = self._rule_based_academic_humanize(v2_result, 3)
+                    
                     processed_chunks.append(result)
                     continue  # Skip the API calls below
                 else:
@@ -498,7 +512,17 @@ class AIHumanizer:
             intensity = 0.50  # V3: Balanced (not maximum)
         result = restructurer.restructure(result, intensity)
         
-        # PHASE 7: Grammar Fixing (clean up any issues from transformations)
+        # PHASE 7: Voice Transformation (Active↔Passive - bypasses GPTZero's Nov 28 defense)
+        # GPTZero specifically trained against word swapping, so we change STRUCTURE instead
+        if strategy >= 2:  # Only for V2 and V3
+            result = restructurer.transform_voice(result)
+        
+        # PHASE 8: Self-Correction Injection (human-like clarifications)
+        # Humans add "that is to say", "in other words" - AI rarely does
+        if strategy == 3:  # Only for V3 (most aggressive)
+            result = restructurer.inject_self_corrections(result)
+        
+        # PHASE 9: Grammar Fixing (clean up any issues from transformations)
         result = grammar_fixer.fix_all(result)
         
         return result

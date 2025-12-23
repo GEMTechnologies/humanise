@@ -150,12 +150,17 @@ class SentenceRestructurer:
             if not sentence.strip():
                 continue
                 
-            # DETERMINISTIC transformations based on sentence INDEX (not random)
+            # DETERMINISTIC transformations based on sentence CONTENT (not random)
             transformed = sentence
             
-            # 1. Add human starter to every EVEN sentence (deterministic)
-            if i % 2 == 0 and intensity > 0.3 and not transformed.startswith(tuple(self.HUMAN_STARTERS)):
-                starter = self.HUMAN_STARTERS[i % len(self.HUMAN_STARTERS)]  # Use index, not random
+            # Use hash of sentence content for deterministic but varied selection
+            sentence_hash = hash(sentence.strip()[:50]) % 100  # First 50 chars
+            
+            # 1. Add human starter to every 3rd sentence (based on hash for variety)
+            if sentence_hash % 3 == 0 and intensity > 0.3 and not transformed.startswith(tuple(self.HUMAN_STARTERS)):
+                # Pick starter based on content hash - different sentences get different starters
+                starter_idx = sentence_hash % len(self.HUMAN_STARTERS)
+                starter = self.HUMAN_STARTERS[starter_idx]
                 if transformed[0].isupper():
                     transformed = starter + transformed[0].lower() + transformed[1:]
                 else:
@@ -294,6 +299,74 @@ class SentenceRestructurer:
                 result.append(sentence)
         
         return ' '.join(result)
+    
+    def transform_voice(self, text: str) -> str:
+        """
+        Transform voice (Active↔Passive) to bypass GPTZero's word swap detection.
+        GPTZero trained against word swapping (Nov 28, 2025), so we change sentence STRUCTURE instead.
+        """
+        # Common active-to-passive transformations
+        voice_transforms = [
+            # Active to passive transformations
+            (r'\b([A-Z][a-z]+)\s+(?:demonstrates|shows|reveals|indicates)\s+that\b', r'It is demonstrated by \1 that'),
+            (r'\b([A-Z][a-z]+)\s+(?:found|discovered|observed)\s+that\b', r'It was found by \1 that'),
+            (r'\b([A-Z][a-z]+)\s+(?:argues|claims|contends)\s+that\b', r'It is argued by \1 that'),
+            (r'\b([A-Z][a-z]+)\s+(?:suggests|proposes|recommends)\s+that\b', r'It is suggested by \1 that'),
+            (r'\bThe study shows\b', 'It is shown by the study'),
+            (r'\bThe research indicates\b', 'It is indicated by the research'),
+            (r'\bThe findings demonstrate\b', 'It is demonstrated by the findings'),
+            # Simpler transformations
+            (r'\bThis establishes\b', 'This serves to establish'),
+            (r'\bThis provides\b', 'This serves to provide'),
+            (r'\bThis ensures\b', 'This serves to ensure'),
+        ]
+        
+        result = text
+        for pattern, replacement in voice_transforms:
+            # Only transform first occurrence for subtlety
+            result = re.sub(pattern, replacement, result, count=1, flags=re.IGNORECASE)
+        
+        return result
+    
+    def inject_self_corrections(self, text: str) -> str:
+        """
+        Inject self-correction phrases that humans use but AI rarely does.
+        These break GPTZero's pattern detection.
+        """
+        self_corrections = [
+            (r'\. This means ', '. That is to say, this means '),
+            (r'\. In other words,', '. Or, put another way,'),
+            (r'\. Specifically,', '. To be more specific,'),
+            (r'\. For example,', '. To illustrate,'),
+            (r', which is', ' (which is'),
+            (r'significant', 'significant (if not crucial)'),
+        ]
+        
+        result = text
+        # Apply only one self-correction per text to keep it subtle
+        for pattern, replacement in self_corrections:
+            if re.search(pattern, result, re.IGNORECASE):
+                result = re.sub(pattern, replacement, result, count=1, flags=re.IGNORECASE)
+                break
+        
+        return result
+    
+    def full_bypass(self, text: str, intensity: float = 0.5) -> str:
+        """
+        Full GPTZero bypass combining all techniques.
+        """
+        result = text
+        
+        # 1. Voice transformation (structural change)
+        result = self.transform_voice(result)
+        
+        # 2. Self-correction injection (human pattern)
+        result = self.inject_self_corrections(result)
+        
+        # 3. Standard restructuring
+        result = self.restructure(result, intensity)
+        
+        return result
 
 
 # Global instance

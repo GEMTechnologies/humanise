@@ -327,17 +327,59 @@ function ResultCard({
   copied: boolean;
   onCopy: () => void;
 }) {
+  const [showDetectors, setShowDetectors] = useState(false);
+
+  const testOnDetector = async (detector: string, url: string) => {
+    if (!text) return;
+    // Copy text to clipboard
+    await navigator.clipboard.writeText(text);
+    // Open detector in new tab
+    window.open(url, '_blank');
+    setShowDetectors(false);
+  };
+
+  const detectors = [
+    { name: 'GPTZero', url: 'https://gptzero.me/' },
+    { name: 'ZeroGPT', url: 'https://www.zerogpt.com/' },
+    { name: 'Originality', url: 'https://originality.ai/ai-checker' },
+  ];
+
   return (
     <div className="flex-1 relative flex flex-col bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
       <div className="px-4 py-3 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
         <p className="text-sm font-semibold text-gray-700">{title}</p>
-        <button
-          onClick={onCopy}
-          disabled={!text}
-          className="p-1 text-gray-500 hover:text-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-        >
-          {copied ? <Icons.Check /> : <Icons.Copy />}
-        </button>
+        <div className="flex items-center gap-2 relative">
+          <div className="relative">
+            <button
+              onClick={() => setShowDetectors(!showDetectors)}
+              disabled={!text}
+              className="px-2 py-1 text-xs bg-blue-50 text-blue-600 hover:bg-blue-100 disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
+              title="Test on AI detectors"
+            >
+              🔍 Test AI ▼
+            </button>
+            {showDetectors && text && (
+              <div className="absolute top-full left-0 mt-1 bg-white border border-gray-200 rounded shadow-lg z-10 min-w-[120px]">
+                {detectors.map((d) => (
+                  <button
+                    key={d.name}
+                    onClick={() => testOnDetector(d.name, d.url)}
+                    className="w-full px-3 py-2 text-xs text-left hover:bg-gray-100 transition-colors"
+                  >
+                    {d.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <button
+            onClick={onCopy}
+            disabled={!text}
+            className="p-1 text-gray-500 hover:text-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            {copied ? <Icons.Check /> : <Icons.Copy />}
+          </button>
+        </div>
       </div>
       {loading && (
         <div className="flex-1 flex flex-col items-center justify-center bg-gray-50">
